@@ -1,0 +1,1410 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>helpers: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/KusoKaihatsuSha/startup/internal/helpers/helpers.go (65.3%)</option>
+				
+				<option value="file1">github.com/KusoKaihatsuSha/startup/internal/tag/tag.go (51.9%)</option>
+				
+				<option value="file2">github.com/KusoKaihatsuSha/startup/internal/validation/validation.go (36.4%)</option>
+				
+				<option value="file3">github.com/KusoKaihatsuSha/startup/startup.go (93.5%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">// Package helpers working with logging
+// and other non-main/other help-function.
+package helpers
+
+import (
+        "encoding/json"
+        "fmt"
+        "io"
+        "os"
+        "path/filepath"
+        "regexp"
+        "strconv"
+        "strings"
+        "time"
+
+        "github.com/google/uuid"
+        "github.com/rs/zerolog"
+        "github.com/rs/zerolog/log"
+
+        "github.com/KusoKaihatsuSha/startup/internal/order"
+)
+
+// Logger output types
+const (
+        LogOutNullTS = iota
+        LogOutFastTS
+        LogOutHumanTS
+)
+
+// Logger Error output types
+const (
+        LogErrNullTS = iota + 100
+        LogErrFastTS
+        LogErrHumanTS
+)
+
+// LogNull Logger null
+const (
+        LogNull = 1000
+)
+
+// second as default
+const (
+        defaultTimePostfix = "s"
+)
+
+func init() <span class="cov8" title="1">{
+        zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
+        zerolog.SetGlobalLevel(zerolog.DebugLevel)
+}</span>
+
+// ToLog splits notifications into Error and Debug(text).
+func ToLog(err any, text ...string) <span class="cov8" title="1">{
+        if err == nil || err == "" </span><span class="cov8" title="1">{
+                return
+        }</span>
+        <span class="cov0" title="0">switch val := err.(type) </span>{
+        case error:<span class="cov0" title="0">
+                if val.Error() != "" </span><span class="cov0" title="0">{
+                        log.Error().Msgf("%s |-&gt; %v", text, val)
+                }</span>
+        default:<span class="cov0" title="0">
+                log.Debug().Msgf("%s |-&gt; %v", text, val)</span>
+        }
+}
+
+// ToLogWithType splits notifications into Error and Debug(text). Using timestamped.
+func ToLogWithType(err any, typ int) <span class="cov8" title="1">{
+        if err == nil || err == "" </span><span class="cov8" title="1">{
+                return
+        }</span>
+        <span class="cov8" title="1">if typ == LogNull </span><span class="cov8" title="1">{
+                std := logger(typ)
+                std.Debug().Msgf("%v", err)
+                return
+        }</span>
+        <span class="cov0" title="0">switch val := err.(type) </span>{
+        case error:<span class="cov0" title="0">
+                if val.Error() != "" </span><span class="cov0" title="0">{
+                        std := logger(typ + LogErrNullTS)
+                        std.Error().Msgf("%v", val)
+                }</span>
+        default:<span class="cov0" title="0">
+                std := logger(typ)
+                std.Debug().Msgf("%v", val)</span>
+        }
+}
+
+// logger return Main logger with timestamp.
+func logger(typ int) zerolog.Logger <span class="cov8" title="1">{
+        switch typ </span>{
+        case LogOutNullTS:<span class="cov0" title="0">
+                return zerolog.New(os.Stdout).With().Logger()</span>
+        case LogErrNullTS:<span class="cov0" title="0">
+                return zerolog.New(os.Stderr).With().Logger()</span>
+        case LogOutFastTS:<span class="cov0" title="0">
+                return zerolog.New(os.Stdout).With().Timestamp().Logger()</span>
+        case LogErrFastTS:<span class="cov0" title="0">
+                return zerolog.New(os.Stderr).With().Timestamp().Logger()</span>
+        case LogOutHumanTS:<span class="cov0" title="0">
+                return zerolog.New(os.Stdout).With().Str("time", time.Now().Format("200601021504")).Logger()</span>
+        case LogErrHumanTS:<span class="cov0" title="0">
+                return zerolog.New(os.Stderr).With().Str("time", time.Now().Format("200601021504")).Logger()</span>
+        case LogNull:<span class="cov8" title="1">
+                return zerolog.New(io.Discard).With().Logger()</span>
+        default:<span class="cov0" title="0">
+                return zerolog.New(os.Stderr).With().Timestamp().Logger()</span>
+        }
+}
+
+// DeleteFile delete file in temp folder. Actually means delete any file by path
+func DeleteFile(filename string) <span class="cov8" title="1">{
+        filename = separatorCorrect(filename)
+        ToLog(os.RemoveAll(filename))
+}</span>
+
+// FileExist checking if file exists by path
+func FileExist(filename string) bool <span class="cov8" title="1">{
+        if filename == "." </span><span class="cov8" title="1">{
+                return false
+        }</span>
+        <span class="cov8" title="1">_, err := os.Stat(filename)
+        return err == nil</span>
+}
+
+// ValidUUID - validation on the UUID
+func ValidUUID(v string) string <span class="cov0" title="0">{
+        if tmp, err := uuid.Parse(v); err == nil </span><span class="cov0" title="0">{
+                return tmp.String()
+        }</span>
+        <span class="cov0" title="0">return uuid.New().String()</span>
+}
+
+// ValidInt - validation on the int
+func ValidInt(v string) int64 <span class="cov8" title="1">{
+        if tmp, err := strconv.ParseInt(v, 10, 64); err == nil </span><span class="cov8" title="1">{
+                return tmp
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+// ValidUint - validation on the uint
+func ValidUint(v string) uint64 <span class="cov8" title="1">{
+        if tmp, err := strconv.ParseUint(v, 10, 64); err == nil </span><span class="cov8" title="1">{
+                return tmp
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+// ValidFloat - validation on the float
+func ValidFloat(v string) float64 <span class="cov8" title="1">{
+        if tmp, err := strconv.ParseFloat(v, 64); err == nil </span><span class="cov8" title="1">{
+                return tmp
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+// ValidBool - validation on the boolean
+func ValidBool(v string) bool <span class="cov8" title="1">{
+        if tmp, err := strconv.ParseBool(v); err == nil </span><span class="cov8" title="1">{
+                return tmp
+        }</span>
+        <span class="cov0" title="0">return false</span>
+}
+
+// CloseFile close file. Using with defer
+func CloseFile(file *os.File) <span class="cov8" title="1">{
+        if err := file.Close(); err != nil </span><span class="cov0" title="0">{
+                ToLog(err, fmt.Sprintf("file '%s' close error", file.Name()))
+        }</span>
+}
+
+// SettingsFile return map[string]string from the setting file
+func SettingsFile(filename string) (compare map[string]any) <span class="cov8" title="1">{
+        filename = separatorCorrect(filename)
+        if FileExist(filename) </span><span class="cov8" title="1">{
+                f, err := os.ReadFile(filename)
+                ToLog(err, fmt.Sprintf("settings file '%s' is not access", filename))
+                err = json.Unmarshal(f, &amp;compare)
+                ToLog(err, fmt.Sprintf("settings file '%s' parse error", filename))
+        }</span>
+        <span class="cov8" title="1">return</span>
+}
+
+// CreateFile create file or temp file
+func CreateFile(filename string) string <span class="cov8" title="1">{
+        filename = separatorCorrect(filename)
+        if filename == "" || filename == "." </span><span class="cov0" title="0">{
+                file, err := os.CreateTemp("", "*.tmpgo")
+                defer CloseFile(file)
+                ToLog(err, fmt.Sprintf("file '%s' not created", filename))
+                return file.Name()
+        }</span> else<span class="cov8" title="1"> {
+                file, err := os.Create(filename)
+                defer CloseFile(file)
+                ToLog(err, fmt.Sprintf("file '%s' not created", filename))
+                return file.Name()
+        }</span>
+}
+
+// ValidTempFile - validation type.
+// create same name file in Temp folder or create random temp file
+func ValidTempFile(filename string) string <span class="cov8" title="1">{
+        filename = separatorCorrect(filename)
+        _, file := filepath.Split(filename)
+
+        if filename == "" || filename == "." </span><span class="cov0" title="0">{
+                return CreateFile(filename)
+        }</span>
+
+        <span class="cov8" title="1">filename = filepath.Join(os.TempDir(), file)
+        if !FileExist(filename) </span><span class="cov8" title="1">{
+                return CreateFile(filename)
+        }</span>
+
+        <span class="cov0" title="0">return filename</span>
+}
+
+// ValidConfigFile - validation type.
+// create same name file in Temp folder or create random temp file
+func ValidConfigFile(filename string) string <span class="cov8" title="1">{
+        filename = separatorCorrect(filename)
+
+        if !FileExist(filename) || filename == "" || filename == "." </span><span class="cov8" title="1">{
+                return ""
+        }</span>
+
+        <span class="cov8" title="1">return filename</span>
+}
+
+// ValidFile - validation type.
+// Create file in not exist.
+func ValidFile(filename string) string <span class="cov0" title="0">{
+        filename = separatorCorrect(filename)
+
+        if filename == "" || filename == "." </span><span class="cov0" title="0">{
+                return CreateFile(filename)
+        }</span>
+
+        <span class="cov0" title="0">if !FileExist(filename) </span><span class="cov0" title="0">{
+                CreateFile(filename)
+        }</span>
+        <span class="cov0" title="0">return filename</span>
+}
+
+// ValidDuration - validation on the duration
+func ValidDuration(v string) time.Duration <span class="cov8" title="1">{
+        if v[0] == '-' || v[0] == '+' </span><span class="cov0" title="0">{
+                v = v[1:]
+        }</span>
+        <span class="cov8" title="1">l := len(v) - 1
+        if '0' &lt;= v[l] &amp;&amp; v[l] &lt;= '9' </span><span class="cov0" title="0">{
+                v += defaultTimePostfix
+        }</span>
+        <span class="cov8" title="1">tmp, err := time.ParseDuration(v)
+        ToLog(err, fmt.Sprintf("duration '%s' parse error", v))
+        return tmp</span>
+}
+
+// ValidURL - validation on the url
+func ValidURL(v string) string <span class="cov8" title="1">{
+        // trim prefix
+        re := regexp.MustCompile(`^.*(://|^)[^/]+`)
+        trimPrefix := re.FindString(v)
+        re = regexp.MustCompile(`^.*(://|^)`)
+        fullAddress := re.ReplaceAllString(trimPrefix, "")
+        // trim port
+        re = regexp.MustCompile(`^[^/:$]+`)
+        address := re.FindString(fullAddress)
+        // fill address
+        if strings.TrimSpace(address) == "" </span><span class="cov0" title="0">{
+                return ""
+        }</span>
+        // check ip
+        <span class="cov8" title="1">isIP := false
+        re = regexp.MustCompile(`\d+`)
+        isIPTest := re.ReplaceAllString(address, "")
+        isIPTest = strings.ReplaceAll(isIPTest, ".", "")
+        if strings.TrimSpace(isIPTest) == "" </span><span class="cov0" title="0">{
+                isIP = true
+        }</span>
+        // correct IP
+        <span class="cov8" title="1">if isIP </span><span class="cov0" title="0">{
+                re = regexp.MustCompile(`\d{1,3}.\d{1,3}.\d{1,3}.\d{1,3}`)
+                addressIP := re.FindString(address)
+                if strings.TrimSpace(addressIP) == "" </span><span class="cov0" title="0">{
+                        return ""
+                }</span>
+        }
+        // check and correct port
+        <span class="cov8" title="1">re = regexp.MustCompile(`:.*`)
+        correctPort := re.FindString(fullAddress)
+        correctPort = strings.Replace(correctPort, ":", "", 1)
+        re = regexp.MustCompile(`\D`)
+        correctPort = re.ReplaceAllString(correctPort, "")
+        correctPort = strings.Replace(correctPort, ":", "", 1)
+        if strings.TrimSpace(correctPort) == "" </span><span class="cov8" title="1">{
+                return address + ":80"
+        }</span>
+        <span class="cov8" title="1">return address + ":" + correctPort</span>
+}
+
+func separatorCorrect(filename string) string <span class="cov8" title="1">{
+        r := strings.NewReplacer("/", string(os.PathSeparator), "\\", string(os.PathSeparator))
+        return filepath.Clean(r.Replace(strings.TrimSpace(filename)))
+}</span>
+
+func FileConfExistInStages(stages ...order.Stages) bool <span class="cov8" title="1">{
+        for _, stage := range stages </span><span class="cov8" title="1">{
+                if stage == order.FILE </span><span class="cov8" title="1">{
+                        return true
+                }</span>
+        }
+        <span class="cov8" title="1">return false</span>
+}
+
+func printDebug(stages ...order.Stages) <span class="cov8" title="1">{
+        fmt.Println("Structure filling order:")
+        for k, stage := range stages </span><span class="cov8" title="1">{
+                prefix := ""
+                suf := "\n"
+                if k != len(stages)-1 </span><span class="cov8" title="1">{
+                        suf = " ↣ "
+                }</span>
+                <span class="cov8" title="1">if k == 0 </span><span class="cov8" title="1">{
+                        prefix = "\t"
+                }</span>
+                <span class="cov8" title="1">switch stage </span>{
+                case order.FLAG:<span class="cov8" title="1">
+                        fmt.Printf("%s%s%s", prefix, "[Flags]", suf)</span>
+                case order.FILE:<span class="cov8" title="1">
+                        fmt.Printf("%s%s%s", prefix, "[JSON File]", suf)</span>
+                case order.ENV:<span class="cov8" title="1">
+                        fmt.Printf("%s%s%s", prefix, "[Environments]", suf)</span>
+                }
+        }
+}
+
+func PrintDebug(stages ...order.Stages) <span class="cov8" title="1">{
+        for _, stage := range stages </span><span class="cov8" title="1">{
+                switch stage </span>{
+                case order.NoPreloadConfig:<span class="cov8" title="1">
+                        fmt.Printf("%s - Disable find config in other places. Only in list\n", "NoPreloadConfig")
+                        printDebug(stages...)
+                        return</span>
+                case order.PreloadConfigFlagThenEnv:<span class="cov0" title="0">
+                        fmt.Printf("%s - Preload find config in Flag then Env\n", "PreloadConfigFlagThenEnv")
+                        printDebug(stages...)
+                        return</span>
+                case order.PreloadConfigFlag:<span class="cov0" title="0">
+                        fmt.Printf("%s - Preload find config in Flag\n", "PreloadConfigFlag")
+                        printDebug(stages...)
+                        return</span>
+                case order.PreloadConfigEnv:<span class="cov0" title="0">
+                        fmt.Printf("%s - Preload find config in Env\n", "PreloadConfigEnv")
+                        printDebug(stages...)
+                        return</span>
+                }
+        }
+        <span class="cov8" title="1">if stages == nil </span><span class="cov8" title="1">{
+                fmt.Printf("%s - only defaults\n", "EMPTY")
+        }</span> else<span class="cov8" title="1"> {
+                fmt.Printf("%s - Preload find config in Env then Flag\n", "PreloadConfigEnvThenFlag/Default")
+                printDebug(stages...)
+        }</span>
+
+}
+
+func PresetPreload(stages ...order.Stages) []order.Stages <span class="cov8" title="1">{
+        for _, v := range stages </span><span class="cov8" title="1">{
+                switch v </span>{
+                case order.NoPreloadConfig:<span class="cov8" title="1">
+                        return stages</span>
+                case order.PreloadConfigEnvThenFlag:<span class="cov0" title="0">
+                        return []order.Stages{order.ENV, order.FLAG}</span>
+                case order.PreloadConfigFlagThenEnv:<span class="cov0" title="0">
+                        return []order.Stages{order.FLAG, order.ENV}</span>
+                case order.PreloadConfigFlag:<span class="cov0" title="0">
+                        return []order.Stages{order.FLAG}</span>
+                case order.PreloadConfigEnv:<span class="cov0" title="0">
+                        return []order.Stages{order.ENV}</span>
+                }
+        }
+        <span class="cov8" title="1">return []order.Stages{order.ENV, order.FLAG}</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package tags
+
+import (
+        "encoding/json"
+        "errors"
+        "flag"
+        "fmt"
+        "io"
+        "os"
+        "path/filepath"
+        "reflect"
+        "strings"
+        "testing"
+
+        "github.com/fatih/color"
+
+        "github.com/KusoKaihatsuSha/startup/internal/helpers"
+        "github.com/KusoKaihatsuSha/startup/internal/order"
+        "github.com/KusoKaihatsuSha/startup/internal/validation"
+)
+
+const (
+        defaultTag     = "default"
+        flagTag        = "flag"
+        EnvironmentTag = "env"
+        helpTextTag    = "help"
+        validationTag  = "valid"
+        jsonTag        = "json"
+
+        testTrigger = "-test."
+)
+
+var durationTypesMap = map[string]string{
+        "ns": "Nanosecond",
+        "us": "Microsecond",
+        "ms": "Millisecond",
+        "s":  "Second",
+        "m":  "Minute",
+        "h":  "Hour",
+}
+
+// Tags consist information when reading/valid configs
+type Tags map[string]Tag
+
+// Tag of TagInfo store tags Config struct
+type Tag struct {
+        ConfigFile func(map[string]any) Tag
+        Valid      func() any
+        DummyFlags func() Tag
+        Env        func() Tag
+        Flag       func() Tag
+        FlagSet    *flag.FlagSet
+        Flags      map[string]*flag.Flag
+        Name       string
+        Annotation
+}
+
+// Annotation - store general values
+type Annotation struct {
+        valid string
+        json  string
+        desc  string
+        env   string
+        def   string
+}
+
+type storage struct {
+        Flag        bool
+        Store       any
+        StoreString string
+        Type        reflect.StructField
+        Default     string
+        Desc        string
+        Env         string
+        JSON        string
+        Name        string
+}
+
+// Set 'flag' interface implementation
+func (s *storage) Set(value string) error <span class="cov8" title="1">{
+        var err error
+        s.Store, err = comparatorStringType(nil, s.Type, value, s.Flag)
+        s.StoreString = value
+        helpers.ToLog("", fmt.Sprintf("set flag data '%s' %v", value, err)) // skip info and error parse
+        // skip error for custom types
+        return nil
+}</span>
+
+// String - Stringer interface implementation
+func (s *storage) String() string <span class="cov8" title="1">{
+        return fmt.Sprint(s.Store)
+}</span>
+
+// Fill - filling the 'tag'
+func Fill[T any](field string, order ...order.Stages) Tag <span class="cov8" title="1">{
+        var t T
+        tagData := Tag{}
+
+        tagData.Flags = make(map[string]*flag.Flag)
+
+        tagData.Name = field
+        tagData.FlagSet = flag.NewFlagSet("", flag.ContinueOnError)
+        fieldByName, exist := reflect.TypeOf(t).FieldByName(tagData.Name)
+        if !exist </span><span class="cov0" title="0">{
+                return Tag{}
+        }</span>
+        <span class="cov8" title="1">if v, ok := fieldByName.Tag.Lookup(helpTextTag); ok </span><span class="cov8" title="1">{
+                tagData.desc = v
+        }</span>
+        <span class="cov8" title="1">if v, ok := fieldByName.Tag.Lookup(defaultTag); ok </span><span class="cov8" title="1">{
+                tagData.def = v
+        }</span>
+        <span class="cov8" title="1">if v, ok := fieldByName.Tag.Lookup(EnvironmentTag); ok </span><span class="cov8" title="1">{
+                tagData.env = strings.ToUpper(v)
+        }</span>
+        <span class="cov8" title="1">if v, ok := fieldByName.Tag.Lookup(jsonTag); ok </span><span class="cov8" title="1">{
+                tagData.json = v
+        }</span>
+        <span class="cov8" title="1">if v, ok := fieldByName.Tag.Lookup(flagTag); ok </span><span class="cov8" title="1">{
+                fv := new(storage)
+                fv.Type = fieldByName
+                fv.Flag = true
+                fv.Default = tagData.def
+                fv.Env = tagData.env
+                fv.JSON = tagData.json
+                fv.Desc = tagData.desc
+                fv.Name = v
+                err := fv.Set(tagData.def)
+                helpers.ToLog("", fmt.Sprintf("set flag data '%s' %v", tagData.def, err)) // skip info and error parse
+
+                // handy bool flag without argument
+                if fv.Type.Type.Name() == "bool" </span><span class="cov8" title="1">{
+                        for i, arg := range os.Args </span><span class="cov8" title="1">{
+                                // only flag
+                                if arg == "-"+fv.Name </span><span class="cov0" title="0">{
+                                        os.Args[i] = arg + "=true"
+                                }</span>
+                        }
+                }
+
+                <span class="cov8" title="1">for _, fTag := range strings.Split(v, ",") </span><span class="cov8" title="1">{
+                        tagData.FlagSet.Var(fv, fTag, tagData.desc)
+                        fl := tagData.FlagSet.Lookup(fTag)
+                        tagData.Flags[fl.Name] = fl
+                }</span>
+        }
+
+        <span class="cov8" title="1">if v, ok := fieldByName.Tag.Lookup(validationTag); ok </span><span class="cov8" title="1">{
+                tagData.valid = v
+        }</span>
+
+        <span class="cov8" title="1">tagData.ConfigFile = func(m map[string]any) Tag </span><span class="cov8" title="1">{
+                for k, v := range m </span><span class="cov8" title="1">{
+                        if tagData.json == k </span><span class="cov8" title="1">{
+                                for _, f := range tagData.Flags </span><span class="cov8" title="1">{
+                                        f.DefValue = fmt.Sprintf("%v", v)
+                                        err := f.Value.Set(f.DefValue)
+                                        helpers.ToLog(err, fmt.Sprintf("set flag data '%s' error", f.DefValue))
+                                }</span>
+                        }
+                }
+                <span class="cov8" title="1">return tagData</span>
+        }
+        <span class="cov8" title="1">tagData.DummyFlags = func() Tag </span><span class="cov8" title="1">{
+                for _, v := range os.Args </span><span class="cov8" title="1">{
+                        if strings.Contains(v, testTrigger) </span><span class="cov8" title="1">{
+                                var _ = func() bool </span><span class="cov8" title="1">{
+                                        testing.Init()
+                                        return true
+                                }</span>()
+                                <span class="cov8" title="1">break</span>
+                        }
+                }
+                <span class="cov8" title="1">for _, f := range tagData.Flags </span><span class="cov8" title="1">{
+                        if ff := flag.Lookup(f.Name); ff == nil </span><span class="cov8" title="1">{
+                                flag.Var(f.Value, f.Name, f.Usage)
+                        }</span>
+                }
+                <span class="cov8" title="1">return tagData</span>
+        }
+        <span class="cov8" title="1">tagData.Env = func() Tag </span><span class="cov8" title="1">{
+                env, ok := os.LookupEnv(tagData.env)
+                if ok </span><span class="cov8" title="1">{
+                        for _, f := range tagData.Flags </span><span class="cov8" title="1">{
+                                err := f.Value.Set(env)
+                                helpers.ToLog(err, fmt.Sprintf("set flag data '%s' error", env))
+                                break</span>
+                        }
+                }
+                <span class="cov8" title="1">return tagData</span>
+        }
+
+        <span class="cov8" title="1">tagData.Flag = func() Tag </span><span class="cov8" title="1">{
+                def := tagData.FlagSet.Output()
+                tagData.FlagSet.SetOutput(io.Discard)
+                for _, arg := range os.Args </span><span class="cov8" title="1">{
+                        err := tagData.FlagSet.Parse([]string{arg})
+                        helpers.ToLogWithType(err, helpers.LogNull)
+                }</span>
+                <span class="cov8" title="1">tagData.FlagSet.SetOutput(def)
+                return tagData</span>
+        }
+
+        <span class="cov8" title="1">flag.Usage = func() </span><span class="cov0" title="0">{
+                PrintDefaults(flag.CommandLine, order...)
+        }</span>
+
+        <span class="cov8" title="1">tagData.Valid = func() any </span><span class="cov8" title="1">{
+                var stringValueType any
+                var stringValueTypeString string
+                for _, f := range tagData.Flags </span><span class="cov8" title="1">{
+                        stringValueType = f.Value.(*storage).Store
+                        stringValueTypeString = f.Value.(*storage).StoreString
+                        break</span>
+                }
+                <span class="cov8" title="1">for _, v := range validation.Valids </span><span class="cov8" title="1">{
+                        if tagData.valid == fmt.Sprint(v) </span><span class="cov8" title="1">{
+                                if ret, ok := v.Valid(stringValueTypeString, stringValueType); ok </span><span class="cov8" title="1">{
+                                        return ret
+                                }</span>
+                        }
+
+                }
+                <span class="cov8" title="1">return stringValueType</span>
+        }
+        <span class="cov8" title="1">return tagData</span>
+}
+
+// PrintDefaults - printing help
+func PrintDefaults(f *flag.FlagSet, o ...order.Stages) <span class="cov0" title="0">{
+        yellow := color.New(color.FgYellow).SprintfFunc()
+        red := color.New(color.FgRed).SprintfFunc()
+        cyan := color.New(color.FgCyan).SprintfFunc()
+
+        var def strings.Builder
+        def.WriteString("Order of priority for settings (low -&gt; high): \n")
+        for k, v := range o </span><span class="cov0" title="0">{
+                if k &gt; 0 </span><span class="cov0" title="0">{
+                        def.WriteString(" --&gt; ")
+                }</span>
+                <span class="cov0" title="0">switch v </span>{
+                case order.FLAG:<span class="cov0" title="0">
+                        def.WriteString("Flags")</span>
+                case order.FILE:<span class="cov0" title="0">
+                        def.WriteString("Config file (JSON)")</span>
+                case order.ENV:<span class="cov0" title="0">
+                        def.WriteString("Environment")</span>
+                }
+        }
+        <span class="cov0" title="0">_, err := fmt.Fprint(f.Output(), yellow("%s \n\n", def.String()))
+        helpers.ToLog(err, fmt.Sprintf("print data '%s' error", def.String()))
+        f.VisitAll(func(lf *flag.Flag) </span><span class="cov0" title="0">{
+                switch lf.Value.(type) </span>{
+                case *storage:<span class="cov0" title="0"></span>
+                        // dummy
+                default:<span class="cov0" title="0">
+                        return</span>
+                }
+                <span class="cov0" title="0">var b strings.Builder
+                _, errPrintf := fmt.Fprintf(&amp;b, "  %s%s", red("%s", "-"), red("%s", lf.Name))
+                helpers.ToLog(errPrintf, "print data error")
+                // Two spaces before -; see next two comments.
+                name, usage := flag.UnquoteUsage(lf)
+                if len(name) &gt; 0 </span><span class="cov0" title="0">{
+                        b.WriteString(" ")
+                }</span>
+                // Boolean flags of one ASCII letter are so common we
+                // treat them specially, putting their usage on the same line.
+                <span class="cov0" title="0">if b.Len() &lt;= 4 </span><span class="cov0" title="0">{ // space, space, '-', 'x'.
+                        b.WriteString("\t")
+                }</span> else<span class="cov0" title="0"> {
+                        // Four spaces before the tab triggers good alignment
+                        // for both 4- and 8-space tab stops.
+                        b.WriteString("\n    \t")
+                }</span>
+                <span class="cov0" title="0">vvv := comparatorInfo(lf.Value.(*storage), o...)
+                b.WriteString(strings.ReplaceAll(cyan("%s", usage), "\n", "\n    \t"))
+                b.WriteString("\n    \t")
+                b.WriteString(fmt.Sprintf("Default value: %v\n    \t", lf.DefValue))
+                b.WriteString(strings.ReplaceAll(yellow("%s", vvv), "\n", "\n    \t"))
+                _, errPrint := fmt.Fprint(f.Output(), b.String(), "\n")
+                helpers.ToLog(errPrint, "print data error")</span>
+        })
+}
+
+func comparatorStringType(flagType flag.Value, reflectType reflect.StructField, stringValue any, onlyForMarshaller bool) (any, error) <span class="cov8" title="1">{
+        reflectTypeName := strings.ToLower(strings.TrimSpace(reflectType.Type.Name()))
+        switch reflectTypeName </span>{
+        case "string":<span class="cov8" title="1">
+                return stringValue, nil</span>
+        case "bool":<span class="cov8" title="1">
+                return helpers.ValidBool(fmt.Sprintf("%v", stringValue)), nil</span>
+        case "duration":<span class="cov8" title="1">
+                return helpers.ValidDuration(fmt.Sprintf("%v", stringValue)), nil</span>
+        case "int8", "int16", "int32", "int64", "rune":<span class="cov8" title="1">
+                return helpers.ValidInt(fmt.Sprintf("%v", stringValue)), nil</span>
+        case "int":<span class="cov0" title="0">
+                return int(helpers.ValidInt(fmt.Sprintf("%v", stringValue))), nil</span>
+        case "uint8", "uint16", "uint32", "uint64":<span class="cov8" title="1">
+                return helpers.ValidUint(fmt.Sprintf("%v", stringValue)), nil</span>
+        case "uint":<span class="cov0" title="0">
+                return uint(helpers.ValidUint(fmt.Sprintf("%v", stringValue))), nil</span>
+        case "float32", "float64":<span class="cov8" title="1">
+                return helpers.ValidFloat(fmt.Sprintf("%v", stringValue)), nil</span>
+        default:<span class="cov8" title="1">
+                if method, ok := reflect.PointerTo(reflectType.Type).MethodByName("UnmarshalText"); ok </span><span class="cov8" title="1">{
+                        in := make([]reflect.Value, method.Type.NumIn())
+                        yyy := reflect.New(reflectType.Type).Interface()
+                        in[0] = reflect.ValueOf(yyy)
+                        in[1] = reflect.ValueOf([]byte(fmt.Sprintf("%v", stringValue)))
+                        method.Func.Call(in)[0].Interface()
+                        return in[0].Elem().Interface(), nil
+                }</span>
+                <span class="cov8" title="1">yyy := reflect.New(reflectType.Type).Interface()
+                return reflect.ValueOf(yyy).Elem().Interface(), errors.New("parse error")</span>
+        }
+}
+
+func comparatorInfo(t *storage, o ...order.Stages) string <span class="cov0" title="0">{
+        tt := t.Type.Type.Name()
+        fileName, err := os.Executable()
+        if err != nil </span><span class="cov0" title="0">{
+                fileName = "appImageBinary"
+        }</span> else<span class="cov0" title="0"> {
+                fileName = filepath.Base(fileName)
+        }</span>
+        <span class="cov0" title="0">ret := ""
+        reflectTypeName := strings.ToLower(strings.TrimSpace(tt))
+        for _, v := range o </span><span class="cov0" title="0">{
+                switch reflectTypeName </span>{
+                case "string":<span class="cov0" title="0">
+                        switch v </span>{
+                        case order.FLAG:<span class="cov0" title="0">
+                                ret += sample(fileName, t.Name, t.Default)</span>
+                        case order.FILE:<span class="cov0" title="0">
+                                ret += sampleJson(t.JSON, t.Store)</span>
+                        case order.ENV:<span class="cov0" title="0">
+                                ret += sampleEnv(t.Env, t.Default)</span>
+                        }
+                case "bool":<span class="cov0" title="0">
+                        switch v </span>{
+                        case order.FLAG:<span class="cov0" title="0">
+                                ret += sampleBool(fileName, t.Name)</span>
+                        case order.FILE:<span class="cov0" title="0">
+                                ret += sampleJson(t.JSON, t.Store)</span>
+                        case order.ENV:<span class="cov0" title="0">
+                                ret += sampleEnv(t.Env, t.Default)</span>
+                        }
+                case "duration":<span class="cov0" title="0">
+                        switch v </span>{
+                        case order.FLAG:<span class="cov0" title="0">
+                                ret += durationSample(fileName, t.Name, t.Default)</span>
+                        case order.FILE:<span class="cov0" title="0">
+                                ret += sampleJson(t.JSON, t.Store)</span>
+                        case order.ENV:<span class="cov0" title="0">
+                                ret += sampleEnv(t.Env, t.Default)</span>
+                        }
+                case "int8", "int16", "int32", "int64", "rune":<span class="cov0" title="0">
+                        switch v </span>{
+                        case order.FLAG:<span class="cov0" title="0">
+                                ret += sample(fileName, t.Name, t.Default)</span>
+                        case order.FILE:<span class="cov0" title="0">
+                                ret += sampleJson(t.JSON, t.Store)</span>
+                        case order.ENV:<span class="cov0" title="0">
+                                ret += sampleEnv(t.Env, t.Default)</span>
+                        }
+                case "int":<span class="cov0" title="0">
+                        switch v </span>{
+                        case order.FLAG:<span class="cov0" title="0">
+                                ret += sample(fileName, t.Name, t.Default)</span>
+                        case order.FILE:<span class="cov0" title="0">
+                                ret += sampleJson(t.JSON, t.Store)</span>
+                        case order.ENV:<span class="cov0" title="0">
+                                ret += sampleEnv(t.Env, t.Default)</span>
+                        }
+                case "uint8", "uint16", "uint32", "uint64":<span class="cov0" title="0">
+                        switch v </span>{
+                        case order.FLAG:<span class="cov0" title="0">
+                                ret += sample(fileName, t.Name, t.Default)</span>
+                        case order.FILE:<span class="cov0" title="0">
+                                ret += sampleJson(t.JSON, t.Store)</span>
+                        case order.ENV:<span class="cov0" title="0">
+                                ret += sampleEnv(t.Env, t.Default)</span>
+                        }
+                case "uint":<span class="cov0" title="0">
+                        switch v </span>{
+                        case order.FLAG:<span class="cov0" title="0">
+                                ret += sample(fileName, t.Name, t.Default)</span>
+                        case order.FILE:<span class="cov0" title="0">
+                                ret += sampleJson(t.JSON, t.Store)</span>
+                        case order.ENV:<span class="cov0" title="0">
+                                ret += sampleEnv(t.Env, t.Default)</span>
+                        }
+                case "float32", "float64":<span class="cov0" title="0">
+                        switch v </span>{
+                        case order.FLAG:<span class="cov0" title="0">
+                                ret += sample(fileName, t.Name, fmt.Sprintf("%f", helpers.ValidFloat(t.Default)))</span>
+                        case order.FILE:<span class="cov0" title="0">
+                                ret += sampleJson(t.JSON, t.Store)</span>
+                        case order.ENV:<span class="cov0" title="0">
+                                ret += sampleEnv(t.Env, t.Default)</span>
+                        }
+                default:<span class="cov0" title="0">
+                        switch v </span>{
+                        case order.FLAG:<span class="cov0" title="0"></span>
+                                // ret += sample(fileName, flagName, def, flagOrder)
+                        case order.FILE:<span class="cov0" title="0">
+                                ret += sampleJson(t.JSON, t.Store)</span>
+                        case order.ENV:<span class="cov0" title="0">
+                                ret += sampleEnv(t.Env, t.Default)</span>
+                        }
+                }
+        }
+        <span class="cov0" title="0">return ret</span>
+}
+
+func sampleEnv(envValue, def string) string <span class="cov0" title="0">{
+        return fmt.Sprintf("Sample environment:\t%s=%s\n", strings.ToUpper(envValue), def)
+}</span>
+
+func sampleJson(jsonValue string, def any) string <span class="cov0" title="0">{
+        m := make(map[string]any, 1)
+        m[jsonValue] = def
+        out, err := json.MarshalIndent(m, "", "  ")
+        if err != nil </span><span class="cov0" title="0">{
+                return ""
+        }</span>
+        <span class="cov0" title="0">return fmt.Sprintf("Sample JSON config:\t\n%s\n", string(out))</span>
+}
+
+func sample(fileName, flagName, def string) string <span class="cov0" title="0">{
+        return fmt.Sprintf("Sample flag value:\t%s -%s=%s\n", fileName, flagName, def)
+}</span>
+
+func sampleBool(fileName, flagName string) string <span class="cov0" title="0">{
+        return fmt.Sprintf("Sample(TRUE):\t%s -%s\n", fileName, flagName) +
+                fmt.Sprintf("Sample(default):\t%s\n", fileName) +
+                extSample("TRUE", fileName, flagName, "true") +
+                extSample("FALSE", fileName, flagName, "false") +
+                extSample("TRUE", fileName, flagName, "1") +
+                extSample("FALSE", fileName, flagName, "0") +
+                extSample("TRUE", fileName, flagName, "t") +
+                extSample("FALSE", fileName, flagName, "f")
+}</span>
+
+func extSample(value, fileName, flagName, def string) string <span class="cov0" title="0">{
+        return fmt.Sprintf("Sample(%s):\t%s -%s=%s\n", value, fileName, flagName, def)
+}</span>
+
+func durationSample(fileName, flagName, def string) string <span class="cov0" title="0">{
+        return durationSample1(fileName, flagName) + durationSample2(fileName, flagName) + durationSample3(fileName, flagName)
+}</span>
+
+func durationSample1(fileName, flagName string) (print string) <span class="cov0" title="0">{
+        for k, v := range durationTypesMap </span><span class="cov0" title="0">{
+                print += extSample(v, fileName, flagName, "1"+k)
+        }</span>
+        <span class="cov0" title="0">return</span>
+}
+
+func durationSample2(fileName, flagName string) string <span class="cov0" title="0">{
+        return extSample("1 Hour 2 Minutes and 3 Seconds", fileName, flagName, "1h2m3s")
+}</span>
+
+func durationSample3(fileName, flagName string) string <span class="cov0" title="0">{
+        return extSample("111 Seconds", fileName, flagName, "111")
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package validation
+
+import "github.com/KusoKaihatsuSha/startup/internal/helpers"
+
+var (
+        Valids []Valid
+)
+
+type Valid interface {
+        Valid(string, any) (any, bool)
+}
+
+// Add - add custom validation. Example in interface docs.
+func Add(value ...Valid) <span class="cov8" title="1">{
+        Valids = append(Valids, value...)
+}</span>
+
+var (
+        defFileConfigValidation defFileConfigValid = "default_configuration_file"
+        tmpFileValidation       tmpFileValid       = "tmp_file"
+        fileValidation          fileValid          = "file"
+        urlValidation           urlValid           = "url"
+        boolValidation          boolValid          = "bool"
+        intValidation           intValid           = "int"
+        floatValidation         floatValid         = "float"
+        durationValidation      durationValid      = "duration"
+        uuidValidation          uuidValid          = "uuid"
+)
+
+// Default validations
+type (
+        defFileConfigValid string
+        tmpFileValid       string
+        fileValid          string
+        urlValid           string
+        boolValid          string
+        intValid           string
+        floatValid         string
+        durationValid      string
+        uuidValid          string
+)
+
+func init() <span class="cov8" title="1">{
+        // Will add the default validation checks in the handle of the struct
+        Add(
+                defFileConfigValidation,
+                tmpFileValidation,
+                fileValidation,
+                urlValidation,
+                boolValidation,
+                intValidation,
+                floatValidation,
+                durationValidation,
+                uuidValidation,
+        )
+}</span>
+
+// Valid Implements default validations
+func (o defFileConfigValid) Valid(stringValue string, value any) (any, bool) <span class="cov8" title="1">{
+        return helpers.ValidConfigFile(value.(string)), true
+}</span>
+
+// Valid Implements default validations
+func (o tmpFileValid) Valid(stringValue string, value any) (any, bool) <span class="cov0" title="0">{
+        return helpers.ValidTempFile(value.(string)), true
+}</span>
+
+// Valid Implements default validations
+func (o fileValid) Valid(stringValue string, value any) (any, bool) <span class="cov0" title="0">{
+        return helpers.ValidFile(value.(string)), true
+}</span>
+
+// Valid Implements default validations
+func (o urlValid) Valid(stringValue string, value any) (any, bool) <span class="cov8" title="1">{
+        return helpers.ValidURL(value.(string)), true
+}</span>
+
+// Valid Implements default validations
+func (o boolValid) Valid(stringValue string, value any) (any, bool) <span class="cov0" title="0">{
+        return helpers.ValidBool(value.(string)), true
+}</span>
+
+// Valid Implements default validations
+func (o intValid) Valid(stringValue string, value any) (any, bool) <span class="cov0" title="0">{
+        return helpers.ValidInt(value.(string)), true
+}</span>
+
+// Valid Implements default validations
+func (o floatValid) Valid(stringValue string, value any) (any, bool) <span class="cov0" title="0">{
+        return helpers.ValidFloat(value.(string)), true
+}</span>
+
+// Valid Implements default validations
+func (o durationValid) Valid(stringValue string, value any) (any, bool) <span class="cov0" title="0">{
+        return helpers.ValidDuration(value.(string)), true
+}</span>
+
+// Valid Implements default validations
+func (o uuidValid) Valid(stringValue string, value any) (any, bool) <span class="cov0" title="0">{
+        return helpers.ValidUUID(value.(string)), true
+}</span>
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package startup
+
+import (
+        "flag"
+        "fmt"
+        "os"
+        "path/filepath"
+        "reflect"
+        "strings"
+        "sync"
+
+        "github.com/KusoKaihatsuSha/startup/internal/helpers"
+        "github.com/KusoKaihatsuSha/startup/internal/order"
+
+        tags "github.com/KusoKaihatsuSha/startup/internal/tag"
+        "github.com/KusoKaihatsuSha/startup/internal/validation"
+)
+
+var (
+        this      any
+        onceFlags = sync.Once{}
+)
+
+var DEBUG = false
+
+const (
+        // FLAG Get data from flags
+        FLAG = order.FLAG
+
+        // FILE Get data from json file
+        FILE = order.FILE
+
+        // ENV Get data from environments
+        ENV = order.ENV
+
+        // PreloadConfigEnvThenFlag - Get filepath config from environments and then flags
+        // Default
+        PreloadConfigEnvThenFlag = order.PreloadConfigEnvThenFlag
+
+        // PreloadConfigFlagThenEnv - Get filepath config from flags and then environments
+        PreloadConfigFlagThenEnv = order.PreloadConfigFlagThenEnv
+
+        // PreloadConfigFlag - Get filepath config from flags
+        PreloadConfigFlag = order.PreloadConfigFlag
+
+        // PreloadConfigEnv - Get filepath config from environments
+        PreloadConfigEnv = order.PreloadConfigEnv
+
+        // NoPreloadConfig - Get filepath config file only from ordered stages
+        NoPreloadConfig = order.NoPreloadConfig
+)
+
+// Concat structs
+type temp[T any] struct {
+        Stages []order.Stages
+        tags.Tags
+        CustomerConfiguration T
+        Configuration         configuration
+}
+
+/*
+Configuration consists of settings that are filled in at startup.
+Default fields:
+  - "Config" - filepath for config file
+*/
+type configuration struct {
+        Config string `json:"startup_configuration_file" default:"config.ini" flag:"config" env:"CONFIG" help:"Configuration settings file" valid:"default_configuration_file"`
+}
+
+/*
+AddValidation using for add custom validation
+
+Example:
+
+                // Custom struct. Struct will be implement in program with selected 'Stages' variable.
+                type Test struct {
+                        NewValid []string `json:"new-valid" default:"new valid is default" flag:"valid" text:"-" valid:"test"`
+                }
+                // Custom type.
+                type testValid string
+                // Custom validation.
+                var testValidation testValid = "test"
+                // Custom method.
+                func (o testValid) Valid(stringValue string, value any) (any, bool) {
+                        return []string{stringValue + "+++"}, true
+                }
+
+            // add custom validation
+                func MyFunc() {
+                        ...
+                        startup.AddValidation(testValidation)
+                        ...
+                        // Implement all types of configs (Json file -&gt; Environment -&gt; Flags).
+                        configurations := startup.Get[Test](startup.FILE, startup.ENV, startup.FLAG)
+                        // Test print.
+                        fmt.Println(configurations)
+                }
+
+Default validations:
+  - `tmp_file` - Check exist inside Temp folder and create if not exist  (string in struct)
+  - `file` - Check exist the filepath and create if not exist (string in struct)
+  - `url` - Check url is correct (string in struct)
+  - `bool` - Parse Bool (bool in struct)
+  - `int` - Parse int (int64 in struct)
+  - `float` - Parse float (float64 in struct)
+  - `duration` - Parse duration (time.Duration in struct)
+  - `uuid` - Check uuid. Return new if not exist (string in struct)
+
+Caution:
+flags are reserved:
+  - config
+*/
+func AddValidation(value ...validation.Valid) <span class="cov8" title="1">{
+        validation.Add(value...)
+}</span>
+
+/*
+GetForce will initialize scan the flags, environment and config-file with the right order:
+  - order.FLAG - flag
+  - order.FILE - config file
+  - order.ENV - environment
+
+Caution! flags are reserved:
+  - config
+*/
+func GetForce[T any](stages ...order.Stages) T <span class="cov8" title="1">{
+        // ---debug---
+        if DEBUG </span><span class="cov8" title="1">{
+                helpers.PrintDebug(stages...)
+        }</span>
+        // ---debug---
+
+        <span class="cov8" title="1">return get[T](stages...).CustomerConfiguration</span>
+}
+
+func (t *temp[T]) prepare(config tags.Tags) *temp[T] <span class="cov8" title="1">{
+        elements := reflect.ValueOf(&amp;t.CustomerConfiguration).Elem()
+        t.Tags = make(tags.Tags, elements.NumField())
+        for ii := 0; ii &lt; elements.NumField(); ii++ </span><span class="cov8" title="1">{
+                name := elements.Type().Field(ii).Name
+                t.Tags[name] = tags.Fill[T](name, t.Stages...)
+        }</span>
+        <span class="cov8" title="1">for configTagName, configTagData := range config </span><span class="cov8" title="1">{
+                t.Tags[configTagName] = configTagData
+        }</span>
+        <span class="cov8" title="1">return t</span>
+}
+
+func (t *temp[T]) preparePreload() *temp[T] <span class="cov8" title="1">{
+        elements := reflect.ValueOf(&amp;t.Configuration).Elem()
+        t.Tags = make(tags.Tags, elements.NumField())
+        for ii := 0; ii &lt; elements.NumField(); ii++ </span><span class="cov8" title="1">{
+                name := elements.Type().Field(ii).Name
+                t.Tags[name] = tags.Fill[configuration](name, t.Stages...)
+        }</span>
+        <span class="cov8" title="1">return t</span>
+}
+
+func (t *temp[T]) fillPreload(fileExist bool) *temp[T] <span class="cov8" title="1">{
+        for _, v := range t.Stages </span><span class="cov8" title="1">{
+                switch v </span>{
+                case order.FLAG:<span class="cov8" title="1">
+                        // ---debug---
+                        if DEBUG &amp;&amp; fileExist </span><span class="cov8" title="1">{
+                                printing := ""
+                                for _, arg := range os.Args </span><span class="cov8" title="1">{
+                                        if strings.Contains(arg, "-config=") </span><span class="cov8" title="1">{
+                                                printing = "\tinfo about config file:\tGet filepath from flag '-config'"
+                                                break</span>
+                                        } else<span class="cov8" title="1"> {
+                                                printing = "\tinfo about config file:\tFlag '-config' with filepath not set"
+                                        }</span>
+                                }
+                                <span class="cov8" title="1">fmt.Println(printing)</span>
+                        }
+                        // ---debug---
+
+                        <span class="cov8" title="1">t.flagNoParse()</span>
+                case order.FILE:<span class="cov8" title="1">
+                        t.conf()</span>
+                case order.ENV:<span class="cov8" title="1">
+                        // ---debug---
+                        if DEBUG &amp;&amp; fileExist </span><span class="cov8" title="1">{
+                                if os.Getenv("CONFIG") != "" </span><span class="cov8" title="1">{
+                                        fmt.Println("\tinfo about config file:\tGet filepath from environment 'CONFIG'")
+                                }</span> else<span class="cov8" title="1"> {
+                                        fmt.Println("\tinfo about config file:\tEnvironment 'CONFIG' with filepath not set")
+                                }</span>
+                        }
+                        // ---debug---
+
+                        <span class="cov8" title="1">t.env()</span>
+                }
+        }
+        <span class="cov8" title="1">return t</span>
+}
+
+func (t *temp[T]) fill() *temp[T] <span class="cov8" title="1">{
+        for _, v := range t.Stages </span><span class="cov8" title="1">{
+                switch v </span>{
+                case order.FLAG:<span class="cov8" title="1">
+                        t.flag()</span>
+                case order.FILE:<span class="cov8" title="1">
+                        t.conf()</span>
+                case order.ENV:<span class="cov8" title="1">
+                        t.env()</span>
+                }
+        }
+        <span class="cov8" title="1">return t</span>
+}
+
+func get[T any](stages ...order.Stages) temp[T] <span class="cov8" title="1">{
+        fileExistInStages := helpers.FileConfExistInStages(stages...)
+        preload := (&amp;temp[T]{
+                Stages:                helpers.PresetPreload(stages...),
+                CustomerConfiguration: *new(T),
+                Configuration:         configuration{},
+        }).
+                preparePreload().
+                fillPreload(fileExistInStages).
+                conf()
+
+        // ---debug---
+        if DEBUG &amp;&amp; fileExistInStages </span><span class="cov8" title="1">{
+                cfg := ""
+                switch </span>{
+                case preload.Configuration.Config == "config.ini":<span class="cov8" title="1">
+                        if helpers.FileExist(preload.Configuration.Config) </span><span class="cov8" title="1">{
+                                cfg = "default config.ini"
+                        }</span> else<span class="cov0" title="0"> {
+                                cfg = "skipped default config.ini(not exist)"
+                        }</span>
+                case len(preload.Configuration.Config) &gt; 0:<span class="cov8" title="1">
+                        if helpers.FileExist(preload.Configuration.Config) </span><span class="cov8" title="1">{
+                                // custom config file
+                                cfg = filepath.Base(preload.Configuration.Config)
+                        }</span> else<span class="cov0" title="0"> {
+                                cfg = "skipped config file(not exist)"
+                        }</span>
+                default:<span class="cov8" title="1">
+                        cfg = "not any config file"</span>
+                }
+                <span class="cov8" title="1">fmt.Printf("FILE =&gt; %s\n", cfg)</span>
+        }
+        // ---debug---
+
+        <span class="cov8" title="1">load := (&amp;temp[T]{
+                Stages:                stages,
+                CustomerConfiguration: *new(T),
+                Configuration:         preload.Configuration,
+        }).prepare(preload.Tags)
+        load.
+                fill().
+                valid()
+
+        // ---debug---
+        if DEBUG </span><span class="cov8" title="1">{
+                fmt.Printf("DATA =&gt; %v\n\n", load.CustomerConfiguration)
+        }</span>
+        // ---debug---
+
+        <span class="cov8" title="1">return *load</span>
+}
+
+/*
+Get will initialize scan the flags(one time), environment and config-file with the right order:
+  - order.FLAG - flag
+  - order.FILE - config file
+  - order.ENV - environment
+
+Caution! flags are reserved:
+  - config
+*/
+func Get[T any](stages ...order.Stages) T <span class="cov0" title="0">{
+        onceFlags.Do(
+                func() </span><span class="cov0" title="0">{
+                        this = get[T](stages...)
+                }</span>)
+        <span class="cov0" title="0">return this.(temp[T]).CustomerConfiguration</span>
+}
+
+func (t *temp[T]) dummy() *temp[T] <span class="cov8" title="1">{
+        for _, v := range t.Tags </span><span class="cov8" title="1">{
+                v.DummyFlags()
+        }</span>
+        <span class="cov8" title="1">flag.Parse()
+        return t</span>
+}
+
+func (t *temp[T]) flag() *temp[T] <span class="cov8" title="1">{
+        for _, v := range t.Tags </span><span class="cov8" title="1">{
+                v.Flag()
+        }</span>
+        <span class="cov8" title="1">return t.dummy()</span>
+}
+
+func (t *temp[T]) flagNoParse() *temp[T] <span class="cov8" title="1">{
+        for _, v := range t.Tags </span><span class="cov8" title="1">{
+                v.Flag()
+        }</span>
+        <span class="cov8" title="1">return t</span>
+}
+
+func (t *temp[T]) env() *temp[T] <span class="cov8" title="1">{
+        for _, v := range t.Tags </span><span class="cov8" title="1">{
+                v.Env()
+        }</span>
+        <span class="cov8" title="1">return t</span>
+}
+
+// valid check info and make some correcting
+func (t *temp[T]) valid() *temp[T] <span class="cov8" title="1">{
+        for k, v := range t.Tags </span><span class="cov8" title="1">{
+                field := reflect.ValueOf(&amp;t.CustomerConfiguration).Elem().FieldByName(k)
+                if field.CanSet() </span><span class="cov8" title="1">{
+                        if valid := v.Valid(); valid != nil </span><span class="cov8" title="1">{
+                                field.Set(reflect.ValueOf(valid))
+                        }</span> else<span class="cov0" title="0"> {
+                                field.SetZero()
+                        }</span>
+                }
+        }
+        <span class="cov8" title="1">return t</span>
+}
+
+// conf get info from the configuration file
+func (t *temp[T]) conf() *temp[T] <span class="cov8" title="1">{
+        confFile := ""
+        for _, f := range t.Tags["Config"].Flags </span><span class="cov8" title="1">{
+                if f.Value.String() != "" </span><span class="cov8" title="1">{
+                        confFile = f.Value.String()
+                }</span>
+        }
+        <span class="cov8" title="1">if confFile != "" </span><span class="cov8" title="1">{
+                reflect.ValueOf(&amp;t.Configuration).Elem().FieldByName("Config").Set(reflect.ValueOf(t.Tags["Config"].Valid()))
+                tmpConfig := helpers.SettingsFile(t.Configuration.Config)
+                for _, v := range t.Tags </span><span class="cov8" title="1">{
+                        v.ConfigFile(tmpConfig)
+                }</span>
+        }
+        <span class="cov8" title="1">return t</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
